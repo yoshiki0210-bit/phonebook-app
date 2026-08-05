@@ -171,6 +171,28 @@ try {
   eq("不是通訊錄要報錯", /不是通訊錄/.test(err.message), true);
 }
 
+// ---------- 產生 vcf 再讀回來,兩邊必須一致 ----------
+const { buildVcf } = await import("./js/views/data.js" + bust);
+
+const outgoing = [
+  { name: "陳小華", category: "下包", org: "某某水電行", note: "備註;有分號,跟逗號",
+    phones: [{ label: "簡碼", value: "6001234" }, { label: "手機", value: "0911222333" }] },
+  { name: "很長的名字用來測試折行有沒有把中文切壞掉超過七十五個位元組的那種情況", category: "業主",
+    phones: [{ label: "公司", value: "0223456789" }] },
+];
+const vcfText = buildVcf(outgoing);
+const back = parseVCard(vcfText);
+
+eq("來回:張數對", back.length, 2);
+eq("來回:姓名不變", back.map((c) => c.name), outgoing.map((c) => c.name));
+eq("來回:號碼不變", back[0].phones.map((p) => p.value), ["6001234", "0911222333"]);
+eq("來回:標籤轉得回來", back[0].phones.map((p) => p.label), ["手機", "手機"]);
+eq("來回:公司不變", back[0].org, "某某水電行");
+eq("來回:分號逗號不會壞", back[0].note, "備註;有分號,跟逗號");
+eq("來回:分類帶得過去", back[0].categories, ["下包"]);
+eq("折行後每行都在 75 位元組內",
+   vcfText.split("\r\n").every((l) => new TextEncoder().encode(l).length <= 75), true);
+
 // ---------- 結果 ----------
 document.getElementById("sum").textContent =
   fail === 0 ? `全部通過(${pass} 項)` : `${fail} 項失敗 / 共 ${pass + fail} 項`;

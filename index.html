@@ -8,14 +8,14 @@
 <link rel="manifest" href="./manifest.json">
 <link rel="apple-touch-icon" href="./icons/icon-192.png">
 <!-- ?v= 是給 GitHub Pages 用的:靜態檔會被瀏覽器快取 10 分鐘,改版時把號碼 +1 才會立刻生效 -->
-<link rel="stylesheet" href="./css/style.css?v=11">
+<link rel="stylesheet" href="./css/style.css?v=12">
 </head>
 <body>
 
 <!-- 手機上看不到主控台,出錯就直接顯示在畫面最上面,否則只會看到「按了沒反應」 -->
 <div id="crash" class="crash" hidden></div>
 <script>
-window.APP_VERSION = "v11";
+window.APP_VERSION = "v12";
 window.addEventListener("error", (e) => {
   const box = document.getElementById("crash");
   if (!box) return;
@@ -88,6 +88,6 @@ window.addEventListener("unhandledrejection", (e) => {
 
 <div id="sheet" class="sheet" hidden></div>
 
-<script type="module" src="./js/app.js?v=11"></script>
+<script type="module" src="./js/app.js?v=12"></script>
 </body>
 </html>

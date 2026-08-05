@@ -84,9 +84,13 @@ export async function setCategoryMany(ids, category, org) {
   await putMany(OVERRIDES, items);
 }
 
-/** 使用者自己在 App 裡加的人。id 用 u: 開頭,不會跟匯入的號碼撞。 */
+/**
+ * 使用者自己在 App 裡加的人。id 用 u: 開頭,不會跟匯入的號碼撞。
+ * 後面要接一段亂數:只用時間戳的話,連續加兩個人會落在同一毫秒,
+ * 第二個直接把第一個蓋掉,而且不會報錯。
+ */
 export async function addContact(data) {
-  const id = `u:${Date.now()}`;
+  const id = `u:${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   await put(OVERRIDES, { id, addedByUser: true, ...data });
   return id;
 }
