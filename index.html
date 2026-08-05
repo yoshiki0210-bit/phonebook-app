@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16181D">
+<title>電話簿</title>
+<link rel="manifest" href="./manifest.json">
+<link rel="apple-touch-icon" href="./icons/icon-192.png">
+<!-- ?v= 是給 GitHub Pages 用的:靜態檔會被瀏覽器快取 10 分鐘,改版時把號碼 +1 才會立刻生效 -->
+<link rel="stylesheet" href="./css/style.css?v=11">
+</head>
+<body>
+
+<!-- 手機上看不到主控台,出錯就直接顯示在畫面最上面,否則只會看到「按了沒反應」 -->
+<div id="crash" class="crash" hidden></div>
+<script>
+window.APP_VERSION = "v11";
+window.addEventListener("error", (e) => {
+  const box = document.getElementById("crash");
+  if (!box) return;
+  box.hidden = false;
+  box.textContent = `程式出錯(${window.APP_VERSION}):${e.message} @ ${String(e.filename || "").split("/").pop()}:${e.lineno}`;
+});
+window.addEventListener("unhandledrejection", (e) => {
+  const box = document.getElementById("crash");
+  if (!box) return;
+  box.hidden = false;
+  box.textContent = `程式出錯(${window.APP_VERSION}):${e.reason && e.reason.message ? e.reason.message : e.reason}`;
+});
+</script>
+
+<header class="topbar">
+  <button id="back" class="back" type="button" hidden aria-label="返回">‹</button>
+  <input id="search" class="search" type="search" inputmode="search"
+         autocomplete="off" placeholder="搜尋姓名或號碼" aria-label="搜尋">
+  <span id="view-title" class="view-title" hidden></span>
+</header>
+
+<main>
+  <!-- 清單 -->
+  <section id="view-list" class="view">
+    <nav id="cats" class="cats" aria-label="分類篩選">
+      <button class="cat" data-cat="家人" type="button">
+        <span class="cat-name">家人</span><span class="cat-count">0</span>
+      </button>
+      <button class="cat" data-cat="同事" type="button">
+        <span class="cat-name">同事</span><span class="cat-count">0</span>
+      </button>
+      <button class="cat" data-cat="業主" type="button">
+        <span class="cat-name">業主</span><span class="cat-count">0</span>
+      </button>
+      <button class="cat" data-cat="下包" type="button">
+        <span class="cat-name">下包</span><span class="cat-count">0</span>
+      </button>
+      <button class="cat" data-cat="其他" type="button">
+        <span class="cat-name">其他</span><span class="cat-count">0</span>
+      </button>
+    </nav>
+
+    <div id="subs" class="subs" hidden aria-label="業主分項"></div>
+    <div id="panel" class="panel" hidden></div>
+
+    <ul id="list" class="list"></ul>
+    <p id="empty" class="empty" hidden></p>
+  </section>
+
+  <!-- 詳細資料 / 編輯 / 新增 -->
+  <section id="view-detail" class="view" hidden></section>
+
+  <!-- 分類整理 -->
+  <section id="view-batch" class="view" hidden></section>
+
+  <!-- 最近撥出 -->
+  <section id="view-recent" class="view" hidden></section>
+
+  <!-- 匯入與備份 -->
+  <section id="view-data" class="view" hidden></section>
+</main>
+
+<nav class="tabbar" aria-label="主要功能">
+  <button class="tab" data-go="#/" type="button">清單</button>
+  <button class="tab" data-go="#/recent" type="button">最近</button>
+  <button class="tab" data-go="#/batch" type="button">分類整理</button>
+  <button class="tab" data-go="#/add" type="button">新增</button>
+  <button class="tab" data-go="#/data" type="button">資料</button>
+</nav>
+
+<div id="sheet" class="sheet" hidden></div>
+
+<script type="module" src="./js/app.js?v=11"></script>
+</body>
+</html>

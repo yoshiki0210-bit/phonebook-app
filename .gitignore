@@ -1,0 +1,21 @@
+# 聯絡人資料絕對不進版控
+*.vcf
+*.csv
+*.vcard
+/data/
+/test-data/
+/samples/
+
+# 一般
+node_modules/
+dist/
+.DS_Store
+*.local
+
+# 本機開發設定(含本機絕對路徑,不進版控)
+.claude/
+
+# Windows
+Thumbs.db
+desktop.ini
+~$*

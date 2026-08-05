@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>電話簿 · 解析器測試</title>
+<style>
+  body { font-family: "Noto Sans TC", system-ui, sans-serif; margin: 16px; font-size: 15px; }
+  h1 { font-size: 18px; }
+  li { margin: 3px 0; font-family: ui-monospace, monospace; font-size: 13px; }
+  .ok   { color: #0F6E56; }
+  .fail { color: #A32D2D; font-weight: 600; }
+  #sum { margin: 12px 0; font-size: 17px; font-weight: 600; }
+</style>
+</head>
+<body>
+<h1>解析器測試</h1>
+<p>全部用捏造的資料,沒有任何真實聯絡人。</p>
+<div id="sum">執行中…</div>
+<ul id="out"></ul>
+
+<script type="module">
+// 每次都抓最新的檔。少了這一步,瀏覽器會拿快取裡的舊模組,
+// 測試看起來失敗但其實是在測上一版的程式碼。
+const bust = "?bust=" + Date.now();
+const { normalizePhone, isShortCode, isMobile, displayTel, formatTel,
+        sortByDialOrder, idPhone } = await import("./js/lib/phone.js" + bust);
+const { unfold, decodeQuotedPrintable, decodeBytes, parseVCard } =
+  await import("./js/lib/vcard.js" + bust);
+const { parseCsv, parseGoogleCsv } = await import("./js/lib/csv.js" + bust);
+const { parseFile } = await import("./js/lib/import.js" + bust);
+
+const out = document.getElementById("out");
+let pass = 0, fail = 0;
+
+function eq(label, actual, expected) {
+  const a = JSON.stringify(actual), b = JSON.stringify(expected);
+  const good = a === b;
+  good ? pass++ : fail++;
+  const li = document.createElement("li");
+  li.className = good ? "ok" : "fail";
+  li.textContent = `${good ? "✓" : "✗"} ${label}` + (good ? "" : `  得到 ${a} / 應為 ${b}`);
+  out.append(li);
+}
+
+// ---------- 電話正規化 ----------
+eq("國碼 +886 換回 0", normalizePhone("+886-912-345-678"), "0912345678");
+eq("國碼 886 換回 0", normalizePhone("886912345678"), "0912345678");
+eq("空白照樣吃掉", normalizePhone("0912 345 678"), "0912345678");
+eq("括號市話", normalizePhone("(02)2345-6789"), "0223456789");
+eq("簡碼不動", normalizePhone("6000001"), "6000001");
+eq("點號分隔", normalizePhone("0900.123.456"), "0900123456");
+
+// ---------- 簡碼判定 ----------
+eq("7碼6開頭是簡碼", isShortCode("6234567"), true);
+eq("7碼7開頭是簡碼", isShortCode("6000001"), true);
+eq("7碼8開頭是簡碼", isShortCode("8123456"), true);
+eq("7碼5開頭不是", isShortCode("5123456"), false);
+eq("8碼不是簡碼", isShortCode("60000010"), false);
+eq("手機不是簡碼", isShortCode("0900123456"), false);
+eq("09十碼是手機", isMobile("0900123456"), true);
+
+// ---------- 顯示 ----------
+eq("簡碼整組秀", displayTel("6000001"), "6000001");
+eq("手機取末7碼", displayTel("0900123456"), "0123456");
+eq("市話取末7碼", displayTel("0223456789"), "3456789");
+eq("手機分節", formatTel("0900123456"), "0900-123-456");
+eq("台北市話分節", formatTel("0223456789"), "02-23456789");
+eq("簡碼不分節", formatTel("6000001"), "6000001");
+
+// ---------- 撥號優先序 ----------
+const mixed = [
+  { label: "住家", value: "0223456789" },
+  { label: "手機", value: "0900123456" },
+  { label: "公司", value: "6000001" },
+];
+eq("簡碼→手機→其他", sortByDialOrder(mixed).map((p) => p.value),
+   ["6000001", "0900123456", "0223456789"]);
+eq("id 用手機優先", idPhone(mixed), "0900123456");
+eq("沒手機才用簡碼", idPhone([{ value: "6000001" }, { value: "0223456789" }]), "6000001");
+
+// ---------- vCard 折行 ----------
+eq("規格折行接回去",
+   unfold("NOTE:abc\r\n def\r\nFN:X"), ["NOTE:abcdef", "FN:X"]);
+
+// ---------- QUOTED-PRINTABLE ----------
+eq("QP 解出中文", decodeQuotedPrintable("=E7=8E=8B=E5=A4=A7=E6=98=8E", "UTF-8"), "王大明");
+
+const qpCard =
+  "BEGIN:VCARD\r\nVERSION:2.1\r\n" +
+  "FN;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:=E7=8E=8B=E5=A4=A7=E6=98=8E\r\n" +
+  "TEL;CELL:0900-123-456\r\nEND:VCARD\r\n";
+eq("整張 QP 名片", parseVCard(qpCard)[0].name, "王大明");
+eq("QP 名片的號碼已正規化", parseVCard(qpCard)[0].phones[0].value, "0900123456");
+
+// QP 軟換行:整行以 = 結尾,下一行不是以空白開頭
+const qpSoft =
+  "BEGIN:VCARD\r\n" +
+  "NOTE;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:=E7=8E=8B=\r\n=E5=A4=A7=E6=98=8E\r\n" +
+  "FN:X\r\nEND:VCARD\r\n";
+eq("QP 軟換行接回去", parseVCard(qpSoft)[0].note, "王大明");
+
+// ---------- vCard 欄位 ----------
+const card =
+  "BEGIN:VCARD\nVERSION:3.0\n" +
+  "N:陳;大同;;;\n" +
+  "TEL;TYPE=CELL:0912345678\n" +
+  "TEL;TYPE=WORK:07-6000001\n" +
+  "TEL;TYPE=HOME:(07)666-0390\n" +
+  "ORG:某某通訊有限公司;工務部\n" +
+  "CATEGORIES:家人\n" +
+  "NOTE:備註裡有:冒號\n" +
+  "END:VCARD\n";
+const c = parseVCard(card)[0];
+eq("FN 缺就用 N 組", c.name, "陳大同");
+eq("TYPE 轉成標籤", c.phones.map((p) => p.label), ["手機", "公司", "住家"]);
+eq("ORG 只取公司", c.org, "某某通訊有限公司");
+eq("CATEGORIES 讀得到", c.categories, ["家人"]);
+eq("值裡的冒號不會被切掉", c.note, "備註裡有:冒號");
+
+// 只有暱稱、沒有 FN/N 的那種(三星匯出的檔裡有一大批)
+const nickOnly =
+  "BEGIN:VCARD\r\nVERSION:2.1\r\n" +
+  "X-ANDROID-CUSTOM;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:vnd.android.cursor.item/nickname;=E9=98=BF=E5=BC=B7;;;;;;;;;;;;;;\r\n" +
+  "TEL;CELL:0912000111\r\nEND:VCARD\r\n";
+eq("沒姓名時退回用暱稱", parseVCard(nickOnly)[0].name, "阿強");
+eq("有 FN 就不會被暱稱蓋掉",
+   parseVCard("BEGIN:VCARD\nFN:正式名\nNICKNAME:小名\nEND:VCARD\n")[0].name, "正式名");
+
+// 同一支號碼重複只留一筆
+const dupTel = "BEGIN:VCARD\nFN:A\nTEL:0912345678\nTEL:+886912345678\nEND:VCARD\n";
+eq("同號去重", parseVCard(dupTel)[0].phones.length, 1);
+
+// 多張名片
+eq("兩張名片", parseVCard(card + qpCard.replace(/\r\n/g, "\n")).length, 2);
+
+// ---------- BIG5 退回 ----------
+const big5 = new Uint8Array([66,69,71,73,78,58,86,67,65,82,68,10,86,69,82,83,73,79,78,58,50,46,49,10,
+  78,58,164,253,59,164,106,169,250,59,59,59,10,70,78,58,164,253,164,106,169,250,10,
+  84,69,76,59,67,69,76,76,58,48,57,48,48,49,50,51,52,53,54,10,69,78,68,58,86,67,65,82,68,10]);
+eq("BIG5 檔改用 BIG5 讀", parseVCard(decodeBytes(big5.buffer))[0].name, "王大明");
+
+// ---------- CSV ----------
+eq("引號內的逗號不切",
+   parseCsv('a,"b,c",d\n1,2,3'), [["a", "b,c", "d"], ["1", "2", "3"]]);
+eq("兩個雙引號是一個",
+   parseCsv('"say ""hi""",x'), [['say "hi"', "x"]]);
+
+const csv =
+  'Name,Given Name,Family Name,Organization Name,Phone 1 - Value,Phone 2 - Value,Labels\n' +
+  '林小華,小華,林,某某工程行,0912345678,07-6000001,* myContacts ::: 業主\n';
+const g = parseGoogleCsv(csv)[0];
+eq("CSV 姓名", g.name, "林小華");
+eq("CSV 多支號碼", g.phones.map((p) => p.value), ["0912345678", "076000001"]);
+eq("CSV 公司", g.org, "某某工程行");
+eq("CSV 群組去掉 myContacts", g.categories, ["業主"]);
+
+// ---------- 選檔:從 Drive 拿到的檔可能沒有副檔名 ----------
+const asFile = (text, name) => new File([new Blob([text])], name);
+
+eq("沒有副檔名也認得出 vCard",
+   (await parseFile(asFile(card, "content-12345"))).kind, "vcf");
+eq("副檔名寫錯也以內容為準",
+   (await parseFile(asFile(card, "聯絡人.txt"))).kind, "vcf");
+eq("Google CSV 認得出來",
+   (await parseFile(asFile('Name,Phone 1 - Value\n王小明,0912345678\n', "x"))).kind, "csv");
+try {
+  await parseFile(asFile("這不是通訊錄", "亂七八糟.bin"));
+  eq("不是通訊錄要報錯", "沒報錯", "要報錯");
+} catch (err) {
+  eq("不是通訊錄要報錯", /不是通訊錄/.test(err.message), true);
+}
+
+// ---------- 結果 ----------
+document.getElementById("sum").textContent =
+  fail === 0 ? `全部通過(${pass} 項)` : `${fail} 項失敗 / 共 ${pass + fail} 項`;
+document.getElementById("sum").className = fail === 0 ? "ok" : "fail";
+</script>
+</body>
+</html>

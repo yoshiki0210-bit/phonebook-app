@@ -1,0 +1,581 @@
+/* 電話簿 —— 工地現場用:白底、大字、大觸控目標。
+   刻意不做深色主題:陽光下淺底比較讀得到。 */
+
+:root {
+  --bg: #FFFFFF;
+  --ink: #16181D;
+  --ink-soft: #5A6069;
+  --line: #E4E7EB;
+
+  /* 分類色沿用電氣配線色碼語彙 */
+  --c-family: #00875A;   /* 接地綠 */
+  --c-work:   #0B5FFF;   /* 線號藍 */
+  --c-owner:  #E8590C;   /* 標線橘 */
+  --c-sub:    #6741D9;   /* 控制線紫 */
+  --c-other:  #8A9199;   /* 中性灰 */
+
+  --tap: 48px;           /* 戴手套的最小觸控目標 */
+}
+
+* { box-sizing: border-box; }
+
+/* 這條一定要留。只要有 .foo { display: flex } 這種規則,就會蓋掉瀏覽器內建的
+   [hidden] { display: none },藏起來的東西其實還在畫面上。
+   #sheet 是整頁的浮層,被這樣蓋掉之後全畫面的按鈕都會點不到,
+   而且看不出來 —— 它是透明的。 */
+[hidden] { display: none !important; }
+
+html, body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: "Noto Sans TC", system-ui, sans-serif;
+  font-size: 17px;
+  line-height: 1.4;
+  -webkit-text-size-adjust: 100%;
+}
+
+/* ---------- 搜尋列:黏在頂部 ---------- */
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+  padding: 8px 12px;
+  padding-top: max(8px, env(safe-area-inset-top));
+}
+
+.search {
+  width: 100%;
+  height: var(--tap);
+  padding: 0 14px;
+  font: inherit;
+  font-size: 17px;
+  color: var(--ink);
+  background: #F4F6F8;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  appearance: none;
+}
+
+.search:focus {
+  outline: 2px solid var(--c-work);
+  outline-offset: -2px;
+  background: var(--bg);
+}
+
+/* ---------- 分類方塊 ---------- */
+
+.cats {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+  padding: 12px;
+}
+
+.cat {
+  min-height: 64px;
+  padding: 8px 2px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font: inherit;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--c-other);
+  border-radius: 0 4px 4px 0;
+  cursor: pointer;
+}
+
+.cat[data-cat="家人"] { border-left-color: var(--c-family); }
+.cat[data-cat="同事"] { border-left-color: var(--c-work); }
+.cat[data-cat="業主"] { border-left-color: var(--c-owner); }
+.cat[data-cat="下包"] { border-left-color: var(--c-sub); }
+.cat[data-cat="其他"] { border-left-color: var(--c-other); }
+
+.cat[aria-pressed="true"] { background: #F0F3F6; border-color: var(--ink); }
+
+.cat-name  { font-size: 14px; white-space: nowrap; }
+.cat-count { font-size: 19px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* 搜尋時把分類方塊收起來,清單直接給結果 */
+body.searching .cats { display: none; }
+
+/* ---------- 業主的第二層:常用四家固定置頂,其餘照公司欄自動長出來 ---------- */
+
+.subs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 12px 12px;
+}
+
+.sub {
+  min-height: var(--tap);
+  padding: 6px 14px;
+  font: inherit;
+  font-size: 15px;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--c-owner);
+  border-radius: 0 4px 4px 0;
+  cursor: pointer;
+}
+
+.sub[aria-pressed="true"] { background: #F0F3F6; border-color: var(--ink); }
+
+.sub-count {
+  margin-left: 6px;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- 聯絡人清單 ---------- */
+
+.list { margin: 0; padding: 0; list-style: none; }
+
+.row {
+  display: flex;
+  align-items: stretch;
+  border-bottom: 1px solid var(--line);
+  border-left: 4px solid var(--c-other);
+}
+
+.row[data-cat="家人"] { border-left-color: var(--c-family); }
+.row[data-cat="同事"] { border-left-color: var(--c-work); }
+.row[data-cat="業主"] { border-left-color: var(--c-owner); }
+.row[data-cat="下包"] { border-left-color: var(--c-sub); }
+
+/* 最左:兩個字的標籤,點了可以改分類 / 指定業主是哪一家 */
+.row-tag {
+  flex: 0 0 auto;
+  width: 78px;
+  min-height: var(--tap);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 4px;
+  font: inherit;
+  font-size: 18px;          /* 跟姓名一樣大 —— 業主要靠這格認人 */
+  color: var(--ink);
+  background: none;
+  border: 0;
+  border-right: 1px solid var(--line);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.row-tag:active { background: #EDF1F5; }
+
+/* 中間:點名字進詳細頁 */
+.row-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: var(--tap);
+  display: flex;
+  align-items: center;
+  padding: 10px 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: inherit;
+  font-size: 18px;
+  text-align: left;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+/* 右半:整塊就是撥號鍵 */
+.row-tel {
+  flex: 0 0 auto;
+  min-width: 112px;
+  min-height: var(--tap);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 10px 12px;
+  font: inherit;
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;  /* 號碼要垂直對齊才好掃視 */
+  letter-spacing: 0.02em;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  border-left: 1px solid var(--line);
+  cursor: pointer;
+}
+
+.row-name:active, .row-tel:active { background: #EDF1F5; }
+
+/* ---------- 其他 ---------- */
+
+/* ---------- 匯入面板 ---------- */
+
+.panel {
+  margin: 0 12px 12px;
+  padding: 12px 14px;
+  background: #F7F9FB;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--c-work);
+}
+
+.panel-title { margin: 0 0 8px; font-size: 17px; font-weight: 600; }
+.panel-list  { margin: 0 0 10px; padding-left: 20px; font-size: 15px; }
+.panel-list li { margin: 2px 0; }
+.panel-warn  { margin: 0 0 12px; padding: 8px 10px; background: #FFF6E5;
+               border-left: 4px solid var(--c-owner); font-size: 15px; }
+.panel-actions { display: flex; gap: 8px; }
+
+.btn {
+  min-height: var(--tap);
+  padding: 0 18px;
+  font: inherit;
+  font-size: 16px;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--ink);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.btn-main { color: #FFFFFF; background: var(--c-work); border-color: var(--c-work); }
+.btn:active { background: #EDF1F5; }
+.btn-main:active { background: #0A4FD6; }
+
+.visually-hidden {
+  position: absolute;
+  width: 1px; height: 1px;
+  margin: -1px; padding: 0;
+  overflow: hidden; clip: rect(0 0 0 0);
+  white-space: nowrap; border: 0;
+}
+
+.empty {
+  margin: 40px 20px;
+  color: var(--ink-soft);
+  text-align: center;
+}
+
+.row-tel[disabled] { color: var(--ink-soft); }
+.pin { margin-left: 6px; color: var(--c-owner); }
+
+/* ---------- 底部功能列 ---------- */
+
+.tabbar {
+  position: sticky;
+  bottom: 0;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  background: var(--bg);
+  border-top: 1px solid var(--line);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.tab {
+  min-height: 54px;
+  padding: 4px 2px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink-soft);
+  background: none;
+  border: 0;
+  border-top: 3px solid transparent;
+  cursor: pointer;
+}
+
+.tab[aria-current="true"] { color: var(--ink); border-top-color: var(--c-work); }
+.tab:active { background: #EDF1F5; }
+
+/* 匯入那顆:文字底下鋪一個透明的真 input,使用者按到的是 input 本身 */
+.tab-file {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.tab-file input[type="file"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  font-size: 200px;   /* 把原生按鈕撐大,整格都按得到 */
+}
+
+/* 沒資料時給一顆大的匯入鈕,底部那顆萬一失靈還有這條路 */
+.big-file {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 56px;
+  margin-top: 12px;
+  padding: 0 28px;
+  font-size: 18px;
+  color: #FFFFFF;
+  background: var(--c-work);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.big-file input[type="file"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  font-size: 200px;
+}
+
+/* 出錯時顯示在最上面,不然手機上只會看到「按了沒反應」 */
+.crash {
+  padding: 10px 12px;
+  background: #FCEBEB;
+  border-bottom: 3px solid #A32D2D;
+  color: #501313;
+  font-size: 14px;
+  word-break: break-word;
+}
+
+.ver { display: block; margin-top: 8px; color: var(--ink-soft); font-size: 12px; }
+
+/* 清單捲動時不要被功能列蓋住 */
+main { padding-bottom: 8px; }
+
+/* ---------- 返回列 ---------- */
+
+.back {
+  min-width: 44px;
+  min-height: var(--tap);
+  font: inherit;
+  font-size: 28px;
+  line-height: 1;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.view-title { font-size: 18px; font-weight: 600; }
+.topbar { display: flex; align-items: center; gap: 4px; }
+.topbar .search { flex: 1; }
+
+/* ---------- 詳細頁 ---------- */
+
+.detail-head {
+  padding: 16px 12px;
+  border-left: 4px solid var(--c-other);
+  border-bottom: 1px solid var(--line);
+}
+
+.detail-head[data-cat="家人"] { border-left-color: var(--c-family); }
+.detail-head[data-cat="同事"] { border-left-color: var(--c-work); }
+.detail-head[data-cat="業主"] { border-left-color: var(--c-owner); }
+.detail-head[data-cat="下包"] { border-left-color: var(--c-sub); }
+
+.detail-name { margin: 0 0 8px; font-size: 24px; }
+.detail-sub { display: flex; gap: 8px; margin: 0; }
+
+.chip {
+  min-height: 40px;
+  padding: 0 14px;
+  font: inherit;
+  font-size: 15px;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  cursor: pointer;
+}
+
+.warn-box {
+  margin: 12px;
+  padding: 10px 12px;
+  background: #FFF6E5;
+  border-left: 4px solid var(--c-owner);
+  font-size: 15px;
+}
+
+.tel-list { margin: 0; padding: 0; list-style: none; }
+
+.tel-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.tel-row.is-primary { background: #F4F8FF; }
+
+/* 點號碼直接改,所以它是按鈕不是純文字 */
+.tel-info {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--tap);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 4px 0;
+  font: inherit;
+  text-align: left;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  border-bottom: 1px dashed var(--line);
+  cursor: pointer;
+}
+
+.tel-info:active { background: #EDF1F5; }
+.tel-label { font-size: 14px; color: var(--ink-soft); }
+.tel-value { font-size: 19px; font-variant-numeric: tabular-nums; }
+
+.meta { margin: 12px; font-size: 16px; }
+.meta dt { margin-top: 10px; color: var(--ink-soft); font-size: 14px; }
+.meta dd { margin: 2px 0 0; }
+
+.detail-actions { display: flex; gap: 8px; padding: 16px 12px; }
+.btn-danger { color: #A32D2D; border-color: #A32D2D; }
+.btn-slim { min-height: 40px; padding: 0 12px; font-size: 15px; }
+
+/* ---------- 表單 ---------- */
+
+.form { padding: 0 12px 16px; }
+.lab { display: block; margin: 14px 0 0; font-size: 14px; color: var(--ink-soft); }
+
+.field {
+  display: block;
+  width: 100%;
+  min-height: var(--tap);
+  margin-top: 4px;
+  padding: 0 12px;
+  font: inherit;
+  font-size: 17px;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+
+.field:focus { outline: 2px solid var(--c-work); outline-offset: -2px; }
+.field-btn { text-align: left; cursor: pointer; }
+.field-narrow { width: 90px; flex: 0 0 auto; }
+
+.tel-edit { margin: 4px 0 0; padding: 0; list-style: none; }
+.tel-edit li { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+.tel-edit .field { margin-top: 0; }
+
+.hint { margin: 12px; color: var(--ink-soft); font-size: 14px; }
+
+/* ---------- 分類整理 ---------- */
+
+/* 快速規則:使用者自己講的記法,一顆一條 */
+.presets { display: flex; flex-direction: column; gap: 6px; padding: 0 12px 12px; }
+
+.preset {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--tap);
+  padding: 0 12px;
+  font: inherit;
+  font-size: 16px;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--c-sub);
+  border-radius: 0 4px 4px 0;
+  cursor: pointer;
+}
+
+.preset:active { background: #EDF1F5; }
+.preset.is-done { color: var(--ink-soft); border-left-color: var(--line); }
+.preset-label { flex: 0 0 auto; }
+.preset-to { flex: 1; text-align: left; color: var(--ink-soft); font-size: 14px; }
+.preset-n { font-variant-numeric: tabular-nums; font-weight: 600; }
+.preset-all { width: 100%; margin-top: 6px; }
+
+.batch-bar { display: flex; gap: 8px; padding: 0 12px; }
+.batch-bar .field { margin-top: 0; }
+.batch-sum { padding: 12px; font-size: 16px; }
+.batch-actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+
+.batch-row { align-items: center; }
+.batch-pick { display: flex; align-items: center; justify-content: center; width: 48px; min-height: var(--tap); }
+.batch-pick input { width: 22px; height: 22px; }
+.batch-row .row-tag, .batch-row .row-name { pointer-events: none; }
+
+.row-when { display: block; font-size: 13px; color: var(--ink-soft); }
+
+/* ---------- 從底部滑上來的選單 ---------- */
+
+.sheet { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; justify-content: flex-end; }
+.sheet-back { position: absolute; inset: 0; background: rgba(22, 24, 29, 0.45); }
+
+.sheet-body {
+  position: relative;
+  background: var(--bg);
+  border-top: 4px solid var(--c-work);
+  padding: 16px 12px;
+  padding-bottom: max(16px, env(safe-area-inset-bottom));
+  max-height: 80vh;
+  overflow-y: auto;
+}
+
+.sheet-title { margin: 0 0 12px; font-size: 18px; font-weight: 600; }
+.sheet-opts { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+
+.sheet-opt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 52px;
+  padding: 0 14px;
+  font: inherit;
+  font-size: 18px;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.sheet-opt:active { background: #EDF1F5; }
+.sheet-hint { color: var(--ink-soft); font-size: 14px; }
+.sheet-actions { display: flex; gap: 8px; margin-top: 12px; }
+.sheet-cancel { width: 100%; }
+.sheet-actions .sheet-cancel { width: auto; }
+
+/* 只保留清單篩選的淡入,其餘動效一律不要 */
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+.list .row { animation: fade-in 120ms ease-out; }
+
+@media (prefers-reduced-motion: reduce) {
+  .list .row { animation: none; }
+}
+
+/* ---------- 資料頁 ---------- */
+
+.data-block { padding: 8px 12px 16px; }
+.data-block .big-file { margin-top: 4px; }
+
+.big-file-plain {
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--ink);
+  min-height: var(--tap);
+  padding: 0 18px;
+  font-size: 16px;
+}
