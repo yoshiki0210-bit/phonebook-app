@@ -43,7 +43,16 @@ python -m http.server 8000
 - [x] 階段二 — IndexedDB、vCard/CSV 匯入、清單顯示(還缺真機 vcf 實測)
 - [x] 階段三 — 撥號、常用度排序、分類、詳細頁、批次歸類、最近撥出
 - [ ] 階段四 — 注音/拼音搜尋
-- [ ] 階段五 — 視覺收尾、備份匯出還原、Service Worker、釘選
+- [x] 階段五 — 備份匯出還原、匯出 vcf 回三星、Service Worker 離線、釘選
+
+## 改版時要一起動的三個地方
+
+版本號散在三處,只改一處會出現「推了新版但手機拿到舊的」:
+
+1. `index.html` 的 `?v=NN`(兩處:css 與 app.js)
+2. `index.html` 的 `window.APP_VERSION`
+3. `sw.js` 的 `VERSION`(**只放數字**,前面的 v 由 `CACHE` 自己加;
+   寫成 `"v14"` 會拼出 `?v=v14`,預先快取的就變成不存在的檔案)
 
 ## 規則備忘
 
@@ -63,3 +72,6 @@ python -m http.server 8000
   驗「按得到」要用 `document.elementFromPoint()`
 - **檔案選擇鈕要讓真的 input 蓋在上面**(透明但存在),不要藏起來再用 label 或 JS 觸發,
   部分 Android 瀏覽器打不開檔案選單。也不要寫 `accept`,Drive 裡的 vcf 會變成不能選
+- **`js/app.js` 用了頂層 await**,模組跑完時 `load` 事件早就過了。
+  要在那之後掛 `window.addEventListener("load", …)` 一律先檢查 `document.readyState`,
+  否則監聽器永遠不會被呼叫,而且不會報錯(Service Worker 就這樣靜靜地沒註冊)

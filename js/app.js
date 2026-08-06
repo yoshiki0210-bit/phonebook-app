@@ -484,5 +484,14 @@ subs.addEventListener("click", (e) => {
 await reload();
 await route();
 
-// Service Worker 先不註冊。功能穩定前註冊它,每次改動都會在跟快取搏鬥。
-// 階段五才加,而且快取名稱一定要帶版本號。
+// 離線快取。開頁面走網路優先,所以改版後不會卡在舊畫面;沒網路才吃快取。
+//
+// 不能只掛在 load 事件上:這個檔用了頂層 await(上面那兩行),模組跑完的時候
+// load 早就發生過了,監聽器再掛也等不到,結果就是 Service Worker 靜靜地沒註冊。
+if ("serviceWorker" in navigator) {
+  const register = () => navigator.serviceWorker.register("./sw.js").catch(() => {
+    // 註冊失敗只是不能離線用,不影響其他功能,不要吵使用者
+  });
+  if (document.readyState === "complete") register();
+  else window.addEventListener("load", register);
+}
