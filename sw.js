@@ -6,7 +6,7 @@
 
 // 只放數字。index.html 寫的是 ?v=14,這裡若存成 "v14" 就會拼出 ?v=v14,
 // 網址對不上,預先快取的等於是不存在的檔案。
-const VERSION = "14";
+const VERSION = "15";
 const CACHE = `phonebook-v${VERSION}`;
 
 // 網址要跟 index.html 裡寫的一模一樣(含 ?v=),不然會變成快取不到還多存一份

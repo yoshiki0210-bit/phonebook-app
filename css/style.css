@@ -264,6 +264,20 @@ body.searching .cats { display: none; }
   text-align: center;
 }
 
+/* 搜尋結果的分段標題 */
+.group {
+  position: sticky;
+  top: 65px;                 /* 黏在搜尋列下面 */
+  z-index: 5;
+  padding: 6px 12px;
+  background: #F0F3F6;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  color: var(--ink-soft);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
 .row-tel[disabled] { color: var(--ink-soft); }
 .pin { margin-left: 6px; color: var(--c-owner); }
 

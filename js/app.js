@@ -132,25 +132,51 @@ for (const t of document.querySelectorAll(".tab[data-go]")) {
 
 // ---------- 清單 ----------
 
-/** 階段二只比姓名、公司與號碼;注音與拼音在階段四才接上。 */
-function match(c, q) {
-  if (!q) return true;
+/**
+ * 搜尋結果分三段,開頭符合的排最前面。
+ *
+ * 實測他那份 2000 多筆:打「陳」命中 129 人,但真正姓陳的只有 22 個,
+ * 其餘都是「詮宏陳經理」這種夾在中間的。不分段的話要找的人埋在一百多筆裡。
+ * 每一段內部維持原本的排序(釘選 → 常用度 → 姓名)。
+ */
+function searchGroups(q) {
   const s = q.toLowerCase();
-  if (String(c.name).toLowerCase().includes(s)) return true;
-  if (String(c.org || "").toLowerCase().includes(s)) return true;
   const digits = s.replace(/\D/g, "");
-  if (digits && c.phones.some((p) => p.value.includes(digits))) return true;
-  return false;
+  const head = [], mid = [], other = [];
+
+  for (const c of all) {
+    const name = String(c.name).toLowerCase();
+    if (name.startsWith(s)) head.push(c);
+    else if (name.includes(s)) mid.push(c);
+    else if (String(c.org || "").toLowerCase().includes(s)) other.push(c);
+    else if (digits && c.phones.some((p) => p.value.includes(digits))) other.push(c);
+  }
+
+  return [["開頭符合", head], ["名字裡有", mid], ["公司或號碼", other]]
+    .filter(([, arr]) => arr.length);
 }
 
-function visible() {
+/** 攤平成一串:分段標題與人混在同一個陣列,分批畫的邏輯才不用改。 */
+function visibleItems() {
   const q = search.value.trim();
-  let rows = all.filter((c) => match(c, q));
-  if (!q && activeCat) rows = rows.filter((c) => (c.category || "其他") === activeCat);
-  if (!q && activeCat === "業主" && activeOrg) {
-    rows = rows.filter((c) => (orgKey(c.org) || "未指定") === activeOrg);
+
+  if (!q) {
+    let rows = all;
+    if (activeCat) rows = rows.filter((c) => (c.category || "其他") === activeCat);
+    if (activeCat === "業主" && activeOrg) {
+      rows = rows.filter((c) => (orgKey(c.org) || "未指定") === activeOrg);
+    }
+    return rows.map((c) => ({ c }));
   }
-  return rows;
+
+  const groups = searchGroups(q);
+  const withHeaders = groups.length > 1;   // 只有一段的話標題是廢話
+  const items = [];
+  for (const [label, arr] of groups) {
+    if (withHeaders) items.push({ header: `${label}(${arr.length})` });
+    for (const c of arr) items.push({ c });
+  }
+  return items;
 }
 
 function renderSubs() {
@@ -177,7 +203,10 @@ const PAGE = 120;
 let shown = PAGE;
 let currentRows = [];
 
-const rowHtml = (c) => `
+const itemHtml = (item) => {
+  if (item.header) return `<li class="group">${esc(item.header)}</li>`;
+  const c = item.c;
+  return `
     <li class="row" data-cat="${esc(c.category || "其他")}" data-id="${esc(c.id)}">
       <button class="row-tag" type="button" aria-label="更改分類">${esc(tagText(c))}</button>
       <button class="row-name" type="button">${esc(c.name || "(未命名)")}${
@@ -187,11 +216,12 @@ const rowHtml = (c) => `
               aria-label="${c.primary ? "撥打" : "沒有號碼"}">${
         c.primary ? esc(displayTel(c.primary.value)) : "—"}</button>
     </li>`;
+};
 
 function appendMore() {
   if (shown >= currentRows.length) return;
   const next = currentRows.slice(shown, shown + PAGE);
-  list.insertAdjacentHTML("beforeend", next.map(rowHtml).join(""));
+  list.insertAdjacentHTML("beforeend", next.map(itemHtml).join(""));
   shown += next.length;
 }
 
@@ -205,10 +235,10 @@ function renderList() {
   const q = search.value.trim();
   document.body.classList.toggle("searching", q !== "");
 
-  const rows = visible();
+  const rows = visibleItems();
   currentRows = rows;
   shown = Math.min(PAGE, rows.length);
-  list.innerHTML = rows.slice(0, shown).map(rowHtml).join("");
+  list.innerHTML = rows.slice(0, shown).map(itemHtml).join("");
 
   empty.hidden = rows.length > 0;
   if (!rows.length) {
