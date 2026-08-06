@@ -6,26 +6,8 @@
 import { esc } from "../ui.js";
 import { setCategoryMany, orgKey } from "../store.js";
 import { pickCategory } from "./detail.js";
+import { PRESETS, haystack as hay, matchPreset } from "../lib/rules.js";
 
-/**
- * 使用者自己講的記法。只有他明講過的才放進來,不要自己加。
- *   業主 —— 名字裡直接寫公司名
- *   同事 —— 含「亞昌」
- *   下包 —— 名字第一個字是「工」
- *   家人 —— 他自己點,沒有規則
- */
-const PRESETS = [
-  { key: "工", label: "開頭是「工」", category: "下包", org: "",
-    test: (h, name) => name.startsWith("工") },
-  { key: "詮宏", label: "詮宏", category: "業主", org: "詮宏", test: (h) => h.includes("詮宏") },
-  { key: "漢威", label: "漢威", category: "業主", org: "漢威", test: (h) => h.includes("漢威") },
-  { key: "帆宣", label: "帆宣", category: "業主", org: "帆宣", test: (h) => h.includes("帆宣") },
-  { key: "精誠", label: "精誠", category: "業主", org: "精誠", test: (h) => h.includes("精誠") },
-  { key: "亞昌", label: "亞昌", category: "同事", org: "", test: (h) => h.includes("亞昌") },
-];
-
-const hay = (c) => `${c.name} ${c.org || ""} ${c.note || ""}`;
-const matchPreset = (p, c) => p.test(hay(c), String(c.name || ""));
 const targetText = (p) => p.category + (p.org ? ` · ${p.org}` : "");
 
 export function mountBatch(el, ctx) {

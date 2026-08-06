@@ -91,6 +91,7 @@ export function renderForm(c, isNew) {
           ${esc(c.category || "其他")}${c.category === "業主" && c.org ? " · " + esc(c.org) : ""}
         </button>
       </label>
+      <p class="hint" id="cat-auto" hidden></p>
       <label class="lab">備註
         <input class="field" name="note" value="${esc(c.note || "")}">
       </label>

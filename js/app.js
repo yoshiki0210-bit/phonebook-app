@@ -7,6 +7,7 @@ import { renderDetail, renderForm, readForm, pickCategory } from "./views/detail
 import { mountBatch } from "./views/batch.js";
 import { mountRecent } from "./views/recent.js";
 import { mountData, restoreBackup } from "./views/data.js";
+import { guessCategory } from "./lib/rules.js";
 
 const search = $("#search");
 const back = $("#back");
@@ -384,7 +385,10 @@ $("#view-detail").addEventListener("click", async (e) => {
     if (!picked) return;
     catBtn.dataset.cat = picked.category;
     catBtn.dataset.org = picked.org || "";
+    catBtn.dataset.touched = "1";     // 自己選過就不要再被規則蓋掉
     catBtn.textContent = picked.category + (picked.org ? ` · ${picked.org}` : "");
+    const hint = $("#cat-auto");
+    if (hint) hint.hidden = true;
     return;
   }
   if (e.target.closest("#add-tel")) {
@@ -400,6 +404,46 @@ $("#view-detail").addEventListener("click", async (e) => {
   }
   const delTel = e.target.closest("[data-del-tel]");
   if (delTel) { delTel.closest("li").remove(); return; }
+});
+
+/**
+ * 打名字的時候順手把分類帶進去,用的是「分類整理」那一頁同一套規則。
+ * 只在還是「其他」而且使用者沒自己選過的時候才動,而且會在下面說明是哪條規則帶的 ——
+ * 帶錯一眼就看得到,按一下分類就能改掉。
+ */
+$("#view-detail").addEventListener("input", (e) => {
+  const nameInput = e.target.closest('input[name="name"], input[name="note"]');
+  if (!nameInput) return;
+  const form = nameInput.closest("form");
+  const btn = form && form.querySelector("#cat-btn");
+  const hint = form && form.querySelector("#cat-auto");
+  if (!btn || btn.dataset.touched) return;
+
+  const name = String(form.name.value || "");
+  const note = form.note ? String(form.note.value || "") : "";
+  const hit = guessCategory({ name, note });
+
+  if (hit) {
+    btn.dataset.cat = hit.category;
+    btn.dataset.org = hit.org || "";
+    btn.dataset.auto = "1";
+    btn.textContent = hit.category + (hit.org ? ` · ${hit.org}` : "");
+    if (hint) {
+      hint.textContent = `依「${hit.by}」自動帶入,不對的話點上面改掉。`;
+      hint.hidden = false;
+    }
+    return;
+  }
+
+  // 名字改到不再符合規則就退回「其他」。只退「上一次是規則帶進來的」那種,
+  // 使用者自己選的、或是這個人本來就有的分類都不要動。
+  if (btn.dataset.auto) {
+    delete btn.dataset.auto;
+    btn.dataset.cat = "其他";
+    btn.dataset.org = "";
+    btn.textContent = "其他";
+  }
+  if (hint) hint.hidden = true;
 });
 
 $("#view-detail").addEventListener("submit", async (e) => {

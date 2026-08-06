@@ -6,7 +6,7 @@
 
 // 只放數字。index.html 寫的是 ?v=14,這裡若存成 "v14" 就會拼出 ?v=v14,
 // 網址對不上,預先快取的等於是不存在的檔案。
-const VERSION = "15";
+const VERSION = "18";
 const CACHE = `phonebook-v${VERSION}`;
 
 // 網址要跟 index.html 裡寫的一模一樣(含 ?v=),不然會變成快取不到還多存一份
@@ -23,6 +23,7 @@ const ASSETS = [
   "./js/lib/csv.js",
   "./js/lib/db.js",
   "./js/lib/import.js",
+  "./js/lib/rules.js",
   "./js/views/detail.js",
   "./js/views/batch.js",
   "./js/views/recent.js",
@@ -35,8 +36,12 @@ const ASSETS = [
 self.addEventListener("install", (e) => {
   e.waitUntil(
     caches.open(CACHE)
-      // 個別抓,有一個檔失敗不要害整包裝不起來
-      .then((c) => Promise.all(ASSETS.map((u) => c.add(u).catch(() => null))))
+      // 個別抓,有一個檔失敗不要害整包裝不起來。
+      // cache:"reload" 不可省 —— 少了它會拿瀏覽器自己的舊副本來填快取,
+      // 結果版本號換了、快取名也換了,跑的還是上一版的程式。
+      // 只有 app.js 與 css 帶 ?v=,其他模組網址不變,最容易中這一招。
+      .then((c) => Promise.all(ASSETS.map((u) =>
+        c.add(new Request(u, { cache: "reload" })).catch(() => null))))
       .then(() => self.skipWaiting())
   );
 });
